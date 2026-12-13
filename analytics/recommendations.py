@@ -151,22 +151,19 @@ def get_heatmap_data(db: Session, prefs: models.UserPreferences):
     if prefs.areas_of_interest:
         query = query.filter(models.UsageSnapshot.location_name.in_(prefs.areas_of_interest))
     
-    snapshots = query.limit(2000).all()
-    
-    if not snapshots:
-        return {}, None
-    
-    # Always use Texas time (America/Chicago)
     tz = pytz.timezone("America/Chicago")
-    heatmap = {}
-    
-    for snap in snapshots:
-        snap_dt = pytz.UTC.localize(snap.timestamp_utc).astimezone(tz)
-        key = (snap_dt.weekday(), snap_dt.hour)
-        heatmap.setdefault(key, []).append(snap.usage_percentage)
-    
-    # Average per cell
-    heatmap = {k: sum(v) / len(v) for k, v in heatmap.items()}
+    # Aggregate before fetching so additional facilities cannot crowd out hours.
+    # The database stores UTC timestamps without a timezone.
+    local_time = func.timezone(tz.zone, func.timezone("UTC", models.UsageSnapshot.timestamp_utc))
+    weekday = func.extract("isodow", local_time)
+    hour = func.extract("hour", local_time)
+    averages = query.with_entities(
+        weekday, hour, func.avg(models.UsageSnapshot.usage_percentage)
+    ).group_by(weekday, hour)
+    # PostgreSQL ISO weekdays start at 1, Python weekdays start at 0.
+    heatmap = {(int(day) - 1, int(h)): float(avg) for day, h, avg in averages}
+    if not heatmap:
+        return {}, None
 
     # Prefer real 14-day weekday/hour averages for the two evening columns.
     recent_cutoff = datetime.utcnow() - timedelta(days=14)
