@@ -9,7 +9,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy import inspect, text
 from app.db import get_db, engine, Base
 from app import models
-from app.constants import TTU_FACILITIES
+from app.constants import DEFAULT_AREA, TTU_FACILITIES
 import traceback
 import os
 
@@ -161,10 +161,13 @@ async def root(request: Request, db: Session = Depends(get_db)):
             preferred_start_time_local="06:00",
             preferred_end_time_local="22:00",
             crowd_tolerance_pct=50,
-            areas_of_interest=[],
+            areas_of_interest=[DEFAULT_AREA],
             workout_duration_minutes=60
         )
         db.add(prefs)
+        db.commit()
+    elif not prefs.areas_of_interest:
+        prefs.areas_of_interest = [DEFAULT_AREA]
         db.commit()
     
     # Get list of available facilities from database, or use default TTU facilities
@@ -216,9 +219,7 @@ async def save_and_show(request: Request, db: Session = Depends(get_db)):
     if form.get("workout_duration"):
         prefs.workout_duration_minutes = int(form["workout_duration"])
     
-    # Parse areas of interest from checkboxes
-    areas = form.getlist("areas")  # Get all checked checkboxes
-    prefs.areas_of_interest = areas if areas else []  # Empty list = all areas
+    prefs.areas_of_interest = form.getlist("areas") or [DEFAULT_AREA]
     
     db.commit()
     

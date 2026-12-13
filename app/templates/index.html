@@ -61,7 +61,7 @@
                     </label>
                     {% endfor %}
                 </div>
-                <small class="field-hint">Turn on each area you want included in your forecast. Leave all off to include every area.</small>
+                <small class="field-hint">If you turn all areas off, saving restores the Free Weight Room selection.</small>
             </fieldset>
 
             <div class="save-preferences">
@@ -107,9 +107,9 @@
                 <p>Average usage by day and hour</p>
             </div>
             <div class="heatmap-legend" aria-label="Usage levels">
-                <span><i class="legend-dot low"></i>Low <small>0–30%</small></span>
-                <span><i class="legend-dot moderate"></i>Moderate <small>31–70%</small></span>
-                <span><i class="legend-dot high"></i>High <small>71–100%</small></span>
+                <span><i class="legend-dot low"></i>Low <small>0–20%</small></span>
+                <span><i class="legend-dot moderate"></i>Medium <small>21–30%</small></span>
+                <span><i class="legend-dot high"></i>High <small>31%+</small></span>
             </div>
         </div>
 
@@ -133,8 +133,9 @@
                     <tr>
                         <th scope="row">{{ days[day] }}</th>
                         {% for h in range(6, 24) %}
-                        {% set val = heatmap.get((day, h)) %}
-                        <td class="{% if val is not none %}{% if val <= 30 %}heat-low{% elif val <= 70 %}heat-moderate{% else %}heat-high{% endif %}{% else %}heat-empty{% endif %}"
+                        {% set average = heatmap.get((day, h)) %}
+                        {% set val = average|round|int if average is not none else none %}
+                        <td class="{% if val is none %}heat-empty{% elif val <= 20 %}heat-low{% elif val <= 30 %}heat-moderate{% else %}heat-high{% endif %}"
                             {% if val is not none %}title="{{ days[day] }} at {{ h }}:00 — {{ '%.0f'|format(val) }}% usage"{% else %}title="No data for {{ days[day] }} at {{ h }}:00"{% endif %}>
                             {% if val is not none %}{{ "%.0f"|format(val) }}%{% else %}<span aria-label="No data">—</span>{% endif %}
                         </td>
